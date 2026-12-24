@@ -15,6 +15,11 @@ wifi.active(True)
 wifi.connect(ssid, password)
 while not wifi.isconnected():
     time.sleep(1)
+ntptime.settime()
+i2c = SoftI2C(scl=Pin(5), sda=Pin(4))
+
+devices = i2c.scan()
+oled = ssd1306.SSD1306_I2C(128, 64, i2c)
 
 def getMatrix(l):
     import framebuf #type: ignore
@@ -43,21 +48,26 @@ def showWord(word, factor, xOffset, yOffset):
         for x, pixel in enumerate(row):
             if pixel == 1:
                 oled.pixel(x + xOffset, y + yOffset, 1)
+def showTime():
+    
+    now = time.localtime(time.time() - 21600)
+    date = str(now[1]) + "/" + str(now[2]) + "/" + str(now[0])
+    ampm = "AM" if now[3] < 12 else "PM"
+    y = now[3] % 12 or 12
+    if now[4] < 10:
+        z = "0" + str(now[4])
+    else:
+        z = str(now[4])
+    x = str(y) + ":"  + z
+    oled.fill(0)
+    showWord(x, 2, (128 - (len(x) * 8 * 2)) // 2, (64 - (8 * 2)) // 2)
+    showWord(ampm, 1, (128 - (len(ampm) * 8 * 1)) // 2, (64 - (8 * 2)) // 2 + 8 * 2 + 8)
+    showWord(date, 1, 0, 0)
     oled.show()
-ntptime.settime()
-
-time = time.localtime(time.time() - 21600)
-
-print(time)
-y = str(time[3]) if time[3] < 12 else str(time[3] - 12)
-x = y + ":"  + str(time[4])
-i2c = SoftI2C(scl=Pin(5), sda=Pin(4))
-size = 8
-devices = i2c.scan()
-oled = ssd1306.SSD1306_I2C(128, 64, i2c)
-oled.fill(0)
-showWord(x, 2, (128 - (len(x) * 8 * 2)) // 2, (64 - (8 * 2)) // 2)
-oled.show()
+while True:
+    showTime()
+    time.sleep(1)
+    
 
 #space for 128 / 8 = 16 chars per line
 # space for 64 / 8 = 8 chars per column
