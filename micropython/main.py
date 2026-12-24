@@ -5,11 +5,13 @@ import ssd1306  #type: ignore
 import network
 import ntptime #type: ignore
 import urequests as ur #type: ignore
+
 button = Pin(14, Pin.IN, Pin.PULL_UP)
 lastState = button.value()
 f = open("wifi.txt", "r")
 ssid = f.readline().strip()
 password = f.readline().strip()
+apiKey = f.readline().strip()
 f.close()
 print(ssid)
 print(password)
@@ -27,16 +29,18 @@ for i in range(5):
         time.sleep(1)
 i2c = SoftI2C(scl=Pin(5), sda=Pin(4))
 def buttonPressed():
-    global lastState
-    val = button.value()
-    if val != lastState:
-        lastState = val
-        if lastState == 0:
-            time.sleep_ms(20)
-            if button.value() == val:
-                lastState = val
-                return True
-    return False
+    if button.value() == 0:
+        time.sleep_ms(20)
+        if button.value() == 0:
+            start = time.ticks_ms()
+            while button.value() == 0:
+                if time.ticks_diff(time.ticks_ms(), start) >= 600:
+                    while button.value() == 0:
+                        time.sleep_ms(20)
+                    return "long"
+                time.sleep_ms(20)
+            return "short"
+    return None
 devices = i2c.scan()
 oled = ssd1306.SSD1306_I2C(128, 64, i2c)
 
@@ -142,43 +146,57 @@ def showWeather():
     showDeg(64 + (len(str(int(current))) * 8) + 2, 25)
     showWord(city, 1, (128 - (len(city) * 8 * 1)) // 2, 64 - 8)
     oled.show()
-def github():
-    gc.collect()
-    f = open("wifi.txt", "r")
-    f.readline()
-    f.readline()
-    username = f.readline().strip()
-    print(username)
-    f.close()
-    try:
-        response = ur.get(backend + "/gh?user=" + username)
-        data = response.json()
-        response.close()
-    except Exception as e:
-        oled.fill(0)
-        showWord("Error fetching", 1, (128 - (len("Error fetching") * 8)) // 2, 0)
-        showWord("GitHub data", 1, (128 - (len("GitHub data") * 8)) // 2, 16)
-        showWord(str(e), 1, (128 - (len(str(e)) * 8)) // 2, 32)
-        oled.show()
-        return
+pomoMode = "work"
+pomoRemain = 25 * 60
+pomoRunning = True
+def pomodoro():
+    global pomoMode, pomoRemain, pomoRunning
+    if pomoMode == "work":
+        total = 25 * 60
+    elif pomoMode == "break":
+        total = 5 * 60
 
-    commits = str(data["commits"])
-    latestRepo = data["latestRepo"] or "No commits"
-    if len(latestRepo) > 16:
-        latestRepo = latestRepo[:13] + "..."
+    if pomoRunning:
+        if pomoRemain > 0:
+            pomoRemain -= 1
+        else:
+            if pomoMode == "work":
+                pomoMode = "break"
+                pomoRemain = 5 * 60
+            elif pomoMode == "break":
+                pomoMode = "work"
+                pomoRemain = 25 * 60
+    mins = pomoRemain // 60
+    secs = pomoRemain % 60
+    timerStr = str(mins) + ":" + (str(secs) if secs >= 10 else "0" + str(secs))
+    if pomoRunning:
+        label = pomoMode
+    else:
+        label = "paused"
     oled.fill(0)
-    showWord(latestRepo, 1 ,(128 - (len(latestRepo) * 8)) // 2, 0)
-    showWord(commits, 2 ,(128 - (len(commits) * 16 )) // 2, 16)
-    showWord("Commits Today", 1, (128 - (len("Commits Today") * 8)) // 2, 40)
+    showWord(label, 1, (128 - (len(label) * 8 * 1)) // 2, 0)
+    showWord(timerStr, 2, (128 - (len(timerStr) * 8 * 2)) // 2, 24)
+
+    workbar  = int(((total - pomoRemain) / total) * 124)
+    oled.rect(2, 52, 124, 10, 1)
+    if workbar > 0:
+        oled.fill_rect(2, 52, workbar, 10, 1)
     oled.show()
+    
+
+
 i = 0
 lastUpdate = 0
 needsUpdate = True
+
 while True:
     now = time.ticks_ms()
-
-    if buttonPressed():
+    press = buttonPressed()
+    if press == "short":
         i = (i + 1) % 3
+        needsUpdate = True
+    elif press == "long" and i == 2:
+        pomoRunning = not pomoRunning
         needsUpdate = True
     if i == 0 and (needsUpdate or time.ticks_diff(now, lastUpdate) >= 1000):
         showTime()
@@ -188,11 +206,12 @@ while True:
         showWeather()
         lastUpdate = now
         needsUpdate = False
-    elif i == 2 and (needsUpdate or time.ticks_diff(now, lastUpdate) >= 600000):
-        github()
+    elif i == 2 and (needsUpdate or time.ticks_diff(now, lastUpdate) >= 1000):
+        pomodoro()
         lastUpdate = now
         needsUpdate = False
     time.sleep_ms(20)
+
     
     
     
