@@ -5,7 +5,7 @@ import ssd1306  #type: ignore
 import network
 import ntptime #type: ignore
 import urequests as ur #type: ignore
-
+import ujson as uj #type: ignore
 
 
 running = True
@@ -164,7 +164,15 @@ def stopwatch():
         showWord(timerStr, 2, (128 - (len(timerStr) * 8 * 2)) // 2, 24)
         oled.show()
         time.sleep_ms(20)
-        
+def quote():
+    f = open("quotes.txt", "r")
+    useless = f.readline()
+    text = f.read().split("tung")
+    f.close()
+    oled.fill(0)
+    oled.text(text[0], 0, 24)
+    oled.show()
+
         
 def showWeather():
 
@@ -255,6 +263,8 @@ while True:
             if i == 2:
                 pomoRunning = not pomoRunning
                 needsUpdate = True
+            elif i == 4:
+                needsUpdate = True
         else:
             if settled != i:
                 i = settled
@@ -277,6 +287,10 @@ while True:
         needsUpdate = False
     elif i == 3 and (needsUpdate or time.ticks_diff(now, lastUpdate) >= 1000):
         stopwatch()
+        lastUpdate = now
+        needsUpdate = False
+    elif i == 4 and (needsUpdate or needsUpdate or time.ticks_diff(now, lastUpdate) >= 600000):
+        quote()
         lastUpdate = now
         needsUpdate = False
     
