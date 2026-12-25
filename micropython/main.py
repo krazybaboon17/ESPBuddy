@@ -6,8 +6,14 @@ import network
 import ntptime #type: ignore
 import urequests as ur #type: ignore
 
-button = Pin(14, Pin.IN, Pin.PULL_UP)
-lastState = button.value()
+
+
+running = True
+
+s1 = Pin(14, Pin.IN, Pin.PULL_UP)
+s2 = Pin(12, Pin.IN, Pin.PULL_UP)
+s3 = Pin(13, Pin.IN, Pin.PULL_UP)
+
 f = open("wifi.txt", "r")
 ssid = f.readline().strip()
 password = f.readline().strip()
@@ -20,7 +26,6 @@ wifi.active(True)
 wifi.connect(ssid, password)
 while not wifi.isconnected():
     time.sleep(1)
-backend = "http://192.168.68.117:5001"
 for i in range(5):
     try:
         ntptime.settime()
@@ -29,17 +34,23 @@ for i in range(5):
         time.sleep(1)
 i2c = SoftI2C(scl=Pin(5), sda=Pin(4))
 def buttonPressed():
-    if button.value() == 0:
-        time.sleep_ms(20)
-        if button.value() == 0:
-            start = time.ticks_ms()
-            while button.value() == 0:
-                if time.ticks_diff(time.ticks_ms(), start) >= 600:
-                    while button.value() == 0:
-                        time.sleep_ms(20)
-                    return "long"
-                time.sleep_ms(20)
-            return "short"
+    values = [1 - s1.value(), 1 - s2.value(), 1 - s3.value()]
+    if values == [0, 0, 0]:
+        return 0
+    elif values == [0, 0, 1]:
+        return 1
+    elif values == [0, 1, 0]:
+        return 2
+    elif values == [0, 1, 1]:
+        return 3
+    elif values == [1, 0, 0]:
+        return 4
+    elif values == [1, 0, 1]:
+        return 5
+    elif values == [1, 1, 0]:
+        return 6
+    elif values == [1, 1, 1]:
+        return 7
     return None
 devices = i2c.scan()
 oled = ssd1306.SSD1306_I2C(128, 64, i2c)
@@ -117,7 +128,46 @@ def showDeg(x, y):
     oled.pixel(x + 3, y, 1)
     oled.pixel(x + 2, y - 1, 1)
     oled.pixel(x + 1, y - 1, 1)
+
+def stopwatch():
+    global i
+    pausedStopwatch = False
+    start = time.ticks_ms()
+    elapsed = 0
+    running = True
+    
+    while running:
+        now = time.ticks_ms()
+        button = buttonPressed()
+        if button == 7:
+            pausedStopwatch = True
+        elif button == 3:
+            pausedStopwatch = False
+        else:
+            i = button
+            running = False
+            break
+        
+        if not pausedStopwatch:
+            if time.ticks_diff(now, start) >= 1000:
+                elapsed += 1
+                start = now
+        mins = elapsed //60
+        secs = elapsed % 60
+        timerStr = str(mins) + ":" + (str(secs) if secs >= 10 else "0" + str(secs))
+        if pausedStopwatch:
+            label = "paused"
+        else:
+            label = "stopwatch"
+        oled.fill(0)
+        showWord(label, 1, (128 - (len(label) * 8 * 1)) // 2, 0)
+        showWord(timerStr, 2, (128 - (len(timerStr) * 8 * 2)) // 2, 24)
+        oled.show()
+        time.sleep_ms(20)
+        
+        
 def showWeather():
+
     lat, lon, city = getLocation()
     url = url = (
         "http://api.open-meteo.com/v1/forecast"
@@ -188,16 +238,31 @@ def pomodoro():
 i = 0
 lastUpdate = 0
 needsUpdate = True
+lastPress = -1
 
+rawPress = buttonPressed()
+settled = -1
+lastSwitchTime = time.ticks_ms()
 while True:
     now = time.ticks_ms()
     press = buttonPressed()
-    if press == "short":
-        i = (i + 1) % 3
-        needsUpdate = True
-    elif press == "long" and i == 2:
-        pomoRunning = not pomoRunning
-        needsUpdate = True
+    if press != rawPress:
+        rawPress = press
+        lastSwitchTime = now
+    if time.ticks_diff(now, lastSwitchTime) >= 350 and rawPress != settled:
+        settled = rawPress
+        if settled == 7:
+            if i == 2:
+                pomoRunning = not pomoRunning
+                needsUpdate = True
+        else:
+            if settled != i:
+                i = settled
+                if i == 2:
+                    pomoMode = "work"
+                    pomoRemain = 25 * 60
+                    pomoRunning = True
+                needsUpdate = True
     if i == 0 and (needsUpdate or time.ticks_diff(now, lastUpdate) >= 1000):
         showTime()
         lastUpdate = now
@@ -210,6 +275,11 @@ while True:
         pomodoro()
         lastUpdate = now
         needsUpdate = False
+    elif i == 3 and (needsUpdate or time.ticks_diff(now, lastUpdate) >= 1000):
+        stopwatch()
+        lastUpdate = now
+        needsUpdate = False
+    
     time.sleep_ms(20)
 
     
