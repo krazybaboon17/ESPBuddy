@@ -5,7 +5,7 @@ import ssd1306  #type: ignore
 import network
 import ntptime #type: ignore
 import urequests as ur #type: ignore
-import ujson as uj #type: ignore
+import urandom #type: ignore
 
 
 running = True
@@ -167,10 +167,32 @@ def stopwatch():
 def quote():
     f = open("quotes.txt", "r")
     useless = f.readline()
-    text = f.read().split("tung")
+    text = f.read().strip().split("\n")
     f.close()
     oled.fill(0)
-    oled.text(text[0], 0, 24)
+    quotes = [text[i] for i in range(0, len(text), 2)]
+    authors = [text[i] for i in range(1, len(text), 2)]
+    num = urandom.getrandbits(8) % len(quotes)
+    theChosenOne = quotes[num]
+    theChosenOneAuthor = authors[num]
+    theChosenOneList = theChosenOne.split(" ")
+    theChosenOneAuthorList = theChosenOneAuthor.split(" ")
+    chars = 0
+    x = 0
+    y = 0
+    for word in theChosenOneList:
+        if chars + len(word) <= 16:
+            oled.text(word + " ", x, y)
+            chars += len(word) + 1
+            x += len(word) * 8 + 8
+        else:
+            x = 0
+            y += 10
+            chars = len(word) + 1
+            oled.text(word + " ", x, y)
+            x += len(word) * 8 + 8
+    if y + 18 <= 64:
+        oled.text("- " + theChosenOneAuthor, 0, y + 10)
     oled.show()
 
         
