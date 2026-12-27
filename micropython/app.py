@@ -2,7 +2,7 @@ import time
 import gc
 from machine import Pin, SoftI2C  #type: ignore
 import ssd1306  #type: ignore
-import network
+import network #type: ignore
 import ntptime #type: ignore
 import urequests as ur #type: ignore
 import urandom #type: ignore
