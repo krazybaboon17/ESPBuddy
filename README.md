@@ -32,6 +32,27 @@ Modes:
 
 For options 5 and 6, the microcontroller hosts a HTML page where you can edit the parameters.
 
+# Wiring
+
+GND on ESP8266 connected to one terminal on each switch and GND on OLED
+
+3V3 on ESP8266 connected to VCC on OLED
+
+Switches connected to pin 12 13 and 14 on ESP8266
+
+SCK on OLED connected to pin 5
+
+SDA on OLED connected to pin 4
+
+# Setup
+(assume you have all parts)
+
+Flash compiled code of app.py into microcontroller
+
+Press RST button on microcontroller
+
+Plug in everything, put it into the enclosure and badabing badaboom! 
+
 # Pictures
 
 IRL:
