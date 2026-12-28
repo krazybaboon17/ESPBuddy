@@ -47,7 +47,13 @@ SDA on OLED connected to pin 4
 # Setup
 (assume you have all parts)
 
+Make a new file with first line as your SSID and second as your password called wifi.txt
+
 Flash compiled code of app.py into microcontroller
+
+```bash 
+ampy --port /dev/tty.usbserial-someNum(for me twas 110) put app.py main.py quotes.txt wifi.txt
+```
 
 Press RST button on microcontroller
 
@@ -66,7 +72,7 @@ https://youtu.be/q5AcyoWNN0I?si=Nq6FKZGy7ECoXO5c
 
 # AI Disclosure
 
-I used AI to brainstorm ideas for the modes on the device, but ultimately the choice was made by me
+I very minimally used AI on this project. The thing I used AI on is to help me understand why the GitHub API  wasn't working (The response overloaded the ram of my microcontroller) and to plan which modes I should put on the screen, although the final decision was made by me. I also used AI to help me setup the PyMakr extension in VsCode. 
 
 # Printer Settings
 
